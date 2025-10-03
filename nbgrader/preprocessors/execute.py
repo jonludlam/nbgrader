@@ -78,6 +78,17 @@ class Execute(NbGraderPreprocessor, ExecutePreprocessor):
         reply = kwargs['execute_reply']
         if reply['content']['status'] == 'error':
             error_recorded = False
+            self.log.debug("reply="+str(reply))
+
+            # Some kernels (e.g., OCaml) send execute_reply with status='error' but without
+            # ename/evalue/traceback in the reply content. The actual error details are sent
+            # separately via an error message on the IOPub channel, which gets added to cell.outputs.
+            # If the reply doesn't have ename, the error should already be in outputs, so we can skip.
+            if 'ename' not in reply['content']:
+                self.log.debug("execute_reply has status='error' but no 'ename' field; "
+                               "assuming error already recorded in cell outputs")
+                return
+
             for output in cell.outputs:
                 # If reply ename matches to an output, then they are (probably) the same error
                 if output.output_type == 'error' and output.ename == reply["content"]["ename"]:
